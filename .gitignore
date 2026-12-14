@@ -1,0 +1,6 @@
+__pycache__/
+# recordings never belong here
+*.jsonl
+# written by Claude Code when it loads this folder
+.claude-plugin/types/
+/tsconfig.json

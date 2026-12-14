@@ -1,0 +1,13 @@
+{
+  "name": "typing-recorder",
+  "owner": {
+    "name": "chengqiArchy"
+  },
+  "plugins": [
+    {
+      "name": "typing-recorder",
+      "source": "./"
+    }
+  ],
+  "description": "Typing recorder for Claude Code"
+}
