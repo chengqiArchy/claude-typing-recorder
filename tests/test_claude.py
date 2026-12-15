@@ -134,8 +134,13 @@ class Terminal(Base):
         self.assertIs(json.loads((self.store / "config.json").read_text())["enabled"], True)
         time.sleep(1.5)
         self.type("hello")
+        self.until(lambda: b"this prompt: edits 1," in self.out)  # the line counts keys as they come (redrawn in part)
         self.keys("enter")
         self.assertEqual(self.records(1)[0]["prompt"], "hello")
+        time.sleep(1)
+        self.type("/typing replay")
+        self.keys("enter")
+        self.until(lambda: "▶ replay:".encode() in self.out and "o▏".encode() in self.out.split("▶ replay:".encode())[-1])
 
     def test_editing(self):
         self.ready()

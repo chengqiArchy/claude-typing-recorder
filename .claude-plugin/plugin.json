@@ -1,6 +1,6 @@
 {
   "name": "typing-recorder",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Records how you type each prompt (keys, pauses, deletions, pastes), paired with Claude's answer. Local files only.",
   "license": "MIT",
   "author": {

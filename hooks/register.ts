@@ -16,6 +16,7 @@ import {
 	type Op,
 	pastedTexts,
 	replay,
+	states,
 	type TypingEvent,
 } from "../src/core.ts";
 
@@ -93,7 +94,7 @@ const SUMMARY = `For each prompt you send, this saves on this computer:
 Not saved: drafts you clear, ! commands, and commands such as /model.
 Nothing is uploaded. Common key formats, emails and your account name are masked, but masking can
 miss things: do not type secrets. /typing off stops; /typing delete removes the last record.`;
-const HELP = "/typing [on | off | show | delete | export [file]]";
+const HELP = "/typing [on | off | show | replay | delete | export [file]]";
 
 let dir = "";
 let config: Config = { participant: "", tool_result_chars: 0 };
@@ -147,7 +148,37 @@ async function recordFiles($: $): Promise<string[]> {
 	return names.sort().map((f) => `${dir}/records/${f}`);
 }
 
-const showStatus = ($: $) => $.ui.status(on_() ? `recording, ${saved} saved` : undefined);
+/** Live: the prompt being typed counts up with each key, so a glance shows that keys are seen. */
+function showStatus($: $) {
+	if (!on_()) return $.ui.status(undefined);
+	const typing = draft?.events.filter((e) => e.op !== "move");
+	if (!typing?.length) return $.ui.status(`recording, ${saved} saved`);
+	const deleted = typing.reduce((n, e) => n + e.del, 0);
+	$.ui.status(`recording · this prompt: edits ${typing.length}, deleted ${deleted} · ${saved} saved`);
+}
+
+/** /typing replay: the last record's prompt types itself again in the status line, at its real pace. */
+let replaying = 0;
+async function replayLast($: $, file: string) {
+	const r = JSON.parse(await $.fs.read(file));
+	const shown = states(r.typing.events);
+	const total = shown.at(-1)?.[0] ?? 0;
+	const speed = Math.max(1, total / 20000); // at most about 20 s
+	const run = ++replaying;
+	let t = 0;
+	for (const [at, text] of shown) {
+		await $.clock.sleep(Math.min(1500, (at - t) / speed));
+		t = at;
+		if (run !== replaying) return; // a key was typed: stop
+		const line = text.replace(/\n/g, "⏎").slice(-120);
+		$.ui.status(`▶ replay${speed > 1 ? ` ×${speed.toFixed(1)}` : ""}: ${line}▏`);
+	}
+	await $.clock.sleep(2000);
+	if (run === replaying) {
+		replaying++;
+		showStatus($);
+	}
+}
 
 // ---------------------------------------------------------------- typing
 
@@ -194,6 +225,8 @@ function addEvent($: $, op: Op | undefined, after: string, cursor: number, now: 
 	const d = isMove ? { pos: cur, del: 0, ins: "" } : diff(before, after, cur);
 	const kind = isMove ? "move" : (op ?? (d.del && d.ins ? "replace" : d.del ? "delete" : "type"));
 	draft.events.push({ t: Math.round(now - draft.t0), op: kind, ...d, cur });
+	replaying++;
+	showStatus($);
 }
 
 /** The box was emptied by a submit or a clear, not by deleting. */
@@ -332,7 +365,7 @@ async function command($: $, args: string): Promise<string> {
 	if (cmd === "")
 		return `Typing recorder is ${on_() ? "on" : "off"} · ${files.length} records · participant ${config.participant}\n${dir}/records\n${HELP}`;
 	const last = files.at(-1);
-	if (!last && ["show", "delete", "export"].includes(cmd)) return "No records yet.";
+	if (!last && ["show", "replay", "delete", "export"].includes(cmd)) return "No records yet.";
 	if (cmd === "show") {
 		const r = JSON.parse(await $.fs.read(last!));
 		const k = r.typing;
@@ -342,6 +375,10 @@ async function command($: $, args: string): Promise<string> {
 			`answer ${r.answer.status} · ${r.answer.end_s ?? "–"} s · ${r.answer.steps.filter((s: Step) => s.kind === "tool").length} tool calls`,
 			last,
 		].join("\n");
+	}
+	if (cmd === "replay") {
+		void replayLast($, last!).catch(() => showStatus($));
+		return `Replaying the last prompt in the status line at the speed it was typed: ${clip(JSON.parse(await $.fs.read(last!)).prompt, 100)}`;
 	}
 	if (cmd === "delete") {
 		if (turn) {
@@ -379,8 +416,8 @@ export const register: Register = (on) => {
 	on("session.start", async ($, e, next) => {
 		await $.command.register({
 			name: "typing",
-			description: "Typing recorder: status, on, off, show, delete, export",
-			argumentHint: "[on|off|show|delete|export]",
+			description: "Typing recorder: status, on, off, show, replay, delete, export",
+			argumentHint: "[on|off|show|replay|delete|export]",
 			immediate: true,
 		});
 		await readConfig($);

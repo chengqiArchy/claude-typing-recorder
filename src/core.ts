@@ -53,6 +53,15 @@ export function replay(events: TypingEvent[]): string {
 	return text.join("");
 }
 
+/** [ms, text] after every edit. */
+export function states(events: TypingEvent[]): [number, string][] {
+	let text: string[] = [];
+	return events.map((e) => {
+		text = splice(text, e.pos, e.del, chars(e.ins));
+		return [e.t, text.join("")];
+	});
+}
+
 // ---------------------------------------------------------------- masking
 
 const MASK = "█";

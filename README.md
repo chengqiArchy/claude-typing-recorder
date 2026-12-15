@@ -19,6 +19,10 @@ claude plugin install typing-recorder --marketplace chengqiArchy/claude-typing-r
 
 Then start `claude` as always: there is no separate command. Recording starts at once; the first start shows what is
 saved and how to stop. While it records, the line under the prompt says `typing-recorder: recording, N saved`.
+
+**Is it working?** Type a few letters: the line changes to `this prompt: edits 3, deleted 0` and counts up with each
+key. After the answer, send `/typing replay`: your last prompt types itself again in that line, at the speed you typed it
+(sped up to about 20 s if it took longer).
 `/typing off` stops it, also for later sessions, until `/typing on`.
 
 The desktop app uses the same installation and records its local Code sessions too. On and off are shared between the
@@ -29,6 +33,7 @@ terminal and the app.
 | `/typing` | State, number of records, where they are |
 | `/typing on` / `off` | Start or stop recording; `off` also drops the prompt in progress |
 | `/typing show` | Summary of the last record |
+| `/typing replay` | Replays the last prompt's typing in the status line |
 | `/typing delete` | Delete the last record, or the one being answered now |
 | `/typing export [file]` | Write all records to one file to hand in |
 
