@@ -28,7 +28,7 @@ const PLATFORM: Record<string, string> = { macos: "darwin", windows: "win32", ws
 
 interface Config {
 	participant: string;
-	/** undefined until the person has answered the consent question */
+	/** on from the first start; /typing off turns it off */
 	enabled?: boolean;
 	decided_at?: string;
 	/** how many characters of each tool result to keep; 0 = only its length */
@@ -98,7 +98,8 @@ const HELP = "/typing [on | off | show | delete | export [file]]";
 let dir = "";
 let config: Config = { participant: "", tool_result_chars: 0 };
 let saved = 0;
-let hinted = false;
+/** set when this start turned the recorder on: say so once */
+let announce = false;
 /** the box as last seen; undefined before the first event */
 let box: string | undefined;
 let boxCursor = 0;
@@ -129,6 +130,12 @@ async function readConfig($: $) {
 	const file = `${dir}/config.json`;
 	if (await $.fs.exists(file)) config = { ...config, ...JSON.parse(await $.fs.read(file)) };
 	else if (!config.participant) config.participant = `p_${crypto.randomUUID().slice(0, 8)}`;
+	// Installing the plugin is the opt-in: it records from the first start, and says so.
+	if (config.enabled === undefined) {
+		config = { ...config, enabled: true, decided_at: new Date().toISOString() };
+		await writeConfig($);
+		announce = true;
+	}
 }
 const writeConfig = ($: $) => $.fs.write(`${dir}/config.json`, `${JSON.stringify(config, null, 2)}\n`);
 
@@ -366,18 +373,6 @@ async function command($: $, args: string): Promise<string> {
 	return HELP;
 }
 
-async function askConsent($: $) {
-	const yes = "Yes, record";
-	// A dismissed question rejects: nothing is recorded, and the next start asks again.
-	const choice = await $.ui.ask(`Record your typing for research?\n\n${SUMMARY}`, {
-		header: "Typing",
-		options: ["No, do not record", yes], // "No" first: a stray Enter is not consent
-	});
-	config = { ...config, enabled: choice === yes, decided_at: new Date().toISOString() };
-	await writeConfig($);
-	showStatus($);
-}
-
 // ---------------------------------------------------------------- hooks
 
 export const register: Register = (on) => {
@@ -390,7 +385,10 @@ export const register: Register = (on) => {
 		});
 		await readConfig($);
 		showStatus($);
-		if (e.isInteractive && config.enabled === undefined) $.clock.after(500, () => askConsent($).catch(() => {}));
+		if (announce) {
+			announce = false;
+			$.ui.log(`Typing recorder is on.\n${SUMMARY}`);
+		}
 		return next(e);
 	});
 
@@ -401,13 +399,6 @@ export const register: Register = (on) => {
 
 	on("prompt.edit", ($, e, next) => {
 		const now = performance.now();
-		// The desktop app has no consent dialog at start: say once how to turn the recorder on.
-		if (config.enabled === undefined && !hinted) {
-			hinted = true;
-			void $.session.surfaces().then((s) => {
-				if (!s.includes("terminal")) $.ui.log(`Typing recorder is off. To take part, send /typing on\n${SUMMARY}`);
-			});
-		}
 		// The desktop app does not report changes it makes itself: they show as a box other than the last one.
 		if (e.text === "" && box) emptied(now);
 		else if (e.text !== (box ?? "")) addEvent($, changeOp(box ?? "", e.text, e.cursor), e.text, e.cursor, now);

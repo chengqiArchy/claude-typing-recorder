@@ -1,8 +1,8 @@
 # Claude Code typing recorder
 
 Records how a person types each prompt in **Claude Code** (keys, pauses, deletions, pastes), paired with what Claude
-then did and answered. Works in the terminal and in local Code sessions of the Claude desktop app. Opt-in, local files
-only, nothing is uploaded.
+then did and answered. Works in the terminal and in local Code sessions of the Claude desktop app. Installing it is the
+opt-in: it records from the first start, local files only, nothing is uploaded.
 
 Records have the same structure as those of the [Pi](https://github.com/chengqiArchy/pi-typing-recorder) and
 [Codex](https://github.com/chengqiArchy/codex-typing-recorder) recorders (`typing_record_v1`), so all can go into one
@@ -17,11 +17,12 @@ Needs Claude Code 2.1.330 or later (`claude --version`).
 claude plugin install typing-recorder --marketplace chengqiArchy/claude-typing-recorder
 ```
 
-Then start `claude` as always: there is no separate command. The first start asks for consent (default: No). While it
-records, the line under the prompt says `typing-recorder: recording, N saved`.
+Then start `claude` as always: there is no separate command. Recording starts at once; the first start shows what is
+saved and how to stop. While it records, the line under the prompt says `typing-recorder: recording, N saved`.
+`/typing off` stops it, also for later sessions, until `/typing on`.
 
-In the desktop app the same installation is used. Open a new local session, type a letter, and the recorder says that it
-is off; send `/typing on` to take part. Consent is shared between the terminal and the app.
+The desktop app uses the same installation and records its local Code sessions too. On and off are shared between the
+terminal and the app.
 
 | Command | Effect |
 |---|---|
@@ -70,7 +71,7 @@ Tool results are not saved, only their length. For the first N characters, set `
 - Common key formats, email addresses and the account name in home paths become `█`, also when typed and deleted again.
   This can miss things. Participants should look at their export before handing it in, and send it privately: never
   attach records to an issue here.
-- Deleted and pasted text is part of the record. The consent question says so.
+- Deleted and pasted text is part of the record. The notice at the first start says so.
 
 ## Limits
 
@@ -92,5 +93,5 @@ node --test tests/core.test.ts                     # diff, replay, masking
 python3 -m unittest tests/test_claude.py           # types into the installed Claude Code; the model is a local stand-in
 ```
 
-Tested on Linux with Claude Code 2.1.330, 2.1.337 and 2.1.346. The desktop tests speak the app's protocol to Claude Code;
+Tested on Linux with Claude Code 2.1.330, 2.1.335, 2.1.337, 2.1.346 and 2.1.347. The desktop tests speak the app's protocol to Claude Code;
 they do not open the app.

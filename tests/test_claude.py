@@ -128,17 +128,14 @@ class Terminal(Base):
         self.until(lambda: b"recording" in self.out)
         time.sleep(1.5)
 
-    def test_consent(self):
+    def test_on_from_first_start(self):
         self.start()
-        self.until(lambda: b"do not record" in self.out)
-        time.sleep(0.5)
-        self.keys("enter")  # a stray Enter is a No
-        config = self.until(lambda: (self.store / "config.json").exists() and (self.store / "config.json").read_text())
-        self.assertIs(json.loads(config)["enabled"], False)
+        self.until(lambda: b"Typing recorder is on" in self.out and b"recording" in self.out)
+        self.assertIs(json.loads((self.store / "config.json").read_text())["enabled"], True)
+        time.sleep(1.5)
         self.type("hello")
         self.keys("enter")
-        time.sleep(2)
-        self.assertEqual(self.records(), [])
+        self.assertEqual(self.records(1)[0]["prompt"], "hello")
 
     def test_editing(self):
         self.ready()
@@ -321,20 +318,20 @@ class Desktop(Base):
         self.assertEqual([e["op"] for e in a["typing"]["events"]], ["type"] * 4 + ["delete"] + ["type"] * 2)
         self.assertEqual([e["op"] for e in b["typing"]["events"]], ["external", "type", "type", "paste"])
 
-    def test_off_until_asked(self):
+    def test_on_from_start_until_off(self):
         self.start()
+        self.until(lambda: "Typing recorder is on" in json.dumps(self.lines))
         self.type("hi")
-        self.until(lambda: "/typing on" in json.dumps(self.lines))
         self.submit("hi")
         self.edit("", by="app")
-        time.sleep(2)
-        self.assertEqual(self.records(), [])
-        self.submit("/typing on")
-        self.until(lambda: (self.store / "config.json").exists())
+        self.assertEqual(self.records(1)[0]["prompt"], "hi")
+        self.submit("/typing off")
+        self.until(lambda: json.loads((self.store / "config.json").read_text())["enabled"] is False)
         self.type("yo")
         self.submit("yo")
-        self.assertEqual(self.records(1)[0]["prompt"], "yo")
-
+        self.edit("", by="app")
+        time.sleep(2)
+        self.assertEqual(len(self.records()), 1)
 
 del Base
 if __name__ == "__main__":
